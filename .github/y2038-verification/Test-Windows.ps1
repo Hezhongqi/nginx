@@ -38,7 +38,7 @@ if ($Compiler -eq 'msvc') {
 function Invoke-Build([switch]$Configure) {
     if ($Compiler -eq 'msvc') {
         $configureLine = if ($Configure) {
-            '"C:\msys64\usr\bin\bash.exe" --noprofile --norc ./auto/configure --with-cc=cl --with-select_module --without-http_rewrite_module --without-http_gzip_module --prefix=.'
+            '"C:\msys64\usr\bin\bash.exe" --noprofile --norc -c "exec ./auto/configure --with-cc=cl --with-select_module --without-http_rewrite_module --without-http_gzip_module --prefix=."'
         } else { 'rem Incremental build for the injected clock' }
         $probeLine = if ($Configure) {
             'rem Compile the legacy DLL with the test build'
@@ -51,8 +51,11 @@ function Invoke-Build([switch]$Configure) {
 call "$vcvars" $target
 if errorlevel 1 exit /b 1
 set "VSLANG=1033"
+set "MSYSTEM=MSYS"
 set "MSYS2_ARG_CONV_EXCL=*"
-set "PATH=%PATH%;C:\msys64\usr\bin"
+set "PATH=%VCToolsInstallDir%bin\HostX64\$Architecture;C:\msys64\usr\bin;%PATH%"
+where.exe cl.exe
+where.exe sed.exe
 $configureLine
 if errorlevel 1 exit /b 1
 nmake.exe /nologo
@@ -69,7 +72,11 @@ exit /b %ERRORLEVEL%
     else {
         & bash.exe -c 'set -e; make -j4; gcc -std=c99 -Wall -Wextra -Werror -O2 -shared -o objs/legacy-timeval-probe.dll .github/y2038-verification/legacy-timeval-probe.c'
     }
-    if ($LASTEXITCODE -ne 0) { throw "$Compiler $Architecture build failed ($LASTEXITCODE)." }
+    if ($LASTEXITCODE -ne 0) {
+        $status = $LASTEXITCODE
+        if (Test-Path -LiteralPath 'objs/Makefile') { Get-Content -LiteralPath 'objs/Makefile' -TotalCount 18 }
+        throw "$Compiler $Architecture build failed ($status)."
+    }
 }
 
 Invoke-Build -Configure
