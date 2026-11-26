@@ -1,0 +1,52 @@
+name: Win32 Year 2038 validation
+
+on:
+  push:
+    branches: [ci/y2038-windows-ede6cb3]
+    paths:
+      - '.github/workflows/y2038-windows.yml'
+      - '.github/y2038-verification/**'
+
+permissions:
+  contents: read
+
+jobs:
+  msvc:
+    name: MSVC ${{ matrix.arch }}
+    runs-on: windows-2022
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86, x64]
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build and exercise nginx
+        shell: pwsh
+        run: >-
+          ./.github/y2038-verification/Test-Windows.ps1
+          -Compiler msvc -Architecture '${{ matrix.arch }}'
+
+  mingw:
+    name: MinGW x86 (64-bit time_t)
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
+        with:
+          msystem: MINGW32
+          update: true
+          path-type: inherit
+          install: make mingw-w64-i686-gcc
+      - name: Build and exercise nginx
+        shell: msys2 {0}
+        run: >-
+          pwsh.exe -NoProfile -File .github/y2038-verification/Test-Windows.ps1
+          -Compiler mingw -Architecture x86
